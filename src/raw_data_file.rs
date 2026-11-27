@@ -1,33 +1,16 @@
 use memmap2::Mmap;
 use ndarray::ArrayView2;
-use zerocopy::{FromBytes, Immutable, KnownLayout};
+use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 
+use crate::defs::FrameHeader;
 use std::fs::File;
 use std::marker::PhantomData;
+
 pub trait Pixel: FromBytes + Immutable + KnownLayout + Copy {}
 
 impl Pixel for u16 {}
 impl Pixel for u32 {}
 impl Pixel for u64 {}
-
-#[derive(FromBytes, Immutable, KnownLayout, Debug)]
-#[repr(C)]
-pub struct FrameHeader {
-    pub frame_number: u64,
-    exp_length: u32,
-    packet_number: u32,
-    det_spec1: u64,
-    timestamp: u64,
-    mod_id: u16,
-    row: u16,
-    column: u16,
-    det_spec2: u16,
-    det_spec3: u32,
-    det_spec4: u16,
-    det_type: u8,
-    version: u8,
-    packet_mask: [u8; 64],
-}
 
 #[derive(FromBytes, Immutable, KnownLayout)]
 #[repr(C)]
@@ -55,16 +38,29 @@ impl<T: Pixel> RawDataFile<T> {
         let file = File::open(file_path).unwrap();
         let mmap = unsafe { Mmap::map(&file).unwrap() };
         let num_data_elements = n_rows * n_cols;
-        let record_size = std::mem::size_of::<FrameHeader>() + num_data_elements * std::mem::size_of::<T>();
+        let record_size =
+            std::mem::size_of::<FrameHeader>() + num_data_elements * std::mem::size_of::<T>();
         let length = mmap.len() / record_size;
-        Self { mmap, n_rows, n_cols, record_size, length, _pixel: PhantomData }
+        Self {
+            mmap,
+            n_rows,
+            n_cols,
+            record_size,
+            length,
+            _pixel: PhantomData,
+        }
     }
     pub fn frame(&self, index: usize) -> FrameView<'_, T> {
         let offset = index * self.record_size;
         let bytes = &self.mmap[offset..offset + self.record_size];
         let num_data_elements = self.n_rows * self.n_cols;
-        let frame_record = FrameRecord::<T>::ref_from_bytes_with_elems(bytes, num_data_elements).unwrap();
-        FrameView { header_ref: &frame_record.header, frame_view: ArrayView2::<T>::from_shape((self.n_cols, self.n_rows), &frame_record.data).unwrap() }
+        let frame_record =
+            FrameRecord::<T>::ref_from_bytes_with_elems(bytes, num_data_elements).unwrap();
+        FrameView {
+            header_ref: &frame_record.header,
+            frame_view: ArrayView2::<T>::from_shape((self.n_cols, self.n_rows), &frame_record.data)
+                .unwrap(),
+        }
     }
     pub fn len(&self) -> usize {
         self.length
@@ -110,7 +106,9 @@ mod tests {
             let frame = raw.frame(f as usize);
             assert_eq!(frame.header_ref.frame_number, f);
             let got: Vec<T> = frame.frame_view.iter().copied().collect();
-            let want: Vec<T> = (0..(n_rows * n_cols) as u64).map(|i| from_u64(f * 100 + i)).collect();
+            let want: Vec<T> = (0..(n_rows * n_cols) as u64)
+                .map(|i| from_u64(f * 100 + i))
+                .collect();
             assert_eq!(got, want);
         }
         std::fs::remove_file(&path).unwrap();

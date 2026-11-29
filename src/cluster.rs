@@ -1,11 +1,20 @@
 pub struct Size<const N: usize>;
 
-pub trait ClusterSize {}
+pub trait ClusterSize {
+    const CLUSTER_SIDE: usize;
+}
 
-impl ClusterSize for Size<9> {}
-impl ClusterSize for Size<25> {}
-impl ClusterSize for Size<15> {}
+impl ClusterSize for Size<9> {
+    const CLUSTER_SIDE: usize = 3;
+}
+impl ClusterSize for Size<25> {
+    const CLUSTER_SIDE: usize = 5;
+}
+impl ClusterSize for Size<15> {
+    const CLUSTER_SIDE: usize = 5;
+}
 
+#[derive(Default)]
 pub struct FrameClusters<const N: usize>
 where
     Size<N>: ClusterSize,

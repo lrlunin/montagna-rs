@@ -1,11 +1,13 @@
 use montagna::defs::FrameHeader;
 use rand;
+use rand::{SeedableRng, rngs::StdRng};
 use rand_distr::{Distribution, Normal};
 use std::fs::File;
 use std::io::Write;
 use zerocopy::IntoBytes;
 
 fn main() {
+    let mut rng = StdRng::seed_from_u64(42);
     let normal = Normal::new(5600.0, 30.0).unwrap();
     let mut pedestal_file =
         File::create("pedestal_file.raw").expect("Failed to open pedestal file");
@@ -29,8 +31,7 @@ fn main() {
         pedestal_file
             .write_all(frame_header.as_bytes())
             .expect("Failed to write frame header");
-        let frame_data: [u16; 400 * 400] =
-            std::array::from_fn(|_| normal.sample(&mut rand::rng()) as u16);
+        let frame_data: [u16; 400 * 400] = std::array::from_fn(|_| normal.sample(&mut rng) as u16);
         pedestal_file
             .write_all(&frame_data.as_bytes())
             .expect("Failed to write frame data");
@@ -38,7 +39,7 @@ fn main() {
     let mut data_file = File::create("test_file.raw").expect("Failed to open test data file");
     let mut cluster_data_info =
         File::create("generated_clusters.json").expect("failed to open cluster data info file");
-    for i in 0..5000 {
+    for i in 0..50_000 {
         let frame_header = FrameHeader {
             frame_number: i,
             exp_length: 2000,
@@ -59,7 +60,7 @@ fn main() {
             .write_all(frame_header.as_bytes())
             .expect("Failed to write frame header");
         let mut frame_data: [u16; 400 * 400] =
-            std::array::from_fn(|_| normal.sample(&mut rand::rng()) as u16);
+            std::array::from_fn(|_| normal.sample(&mut rng) as u16);
 
         for _ in 0..100 {
             let x = rand::random::<u64>() % 400;

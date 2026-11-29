@@ -1,6 +1,6 @@
 use memmap2::Mmap;
 use ndarray::ArrayView2;
-use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
+use zerocopy::{FromBytes, Immutable, KnownLayout};
 
 use crate::defs::FrameHeader;
 use std::fs::File;
@@ -67,6 +67,26 @@ impl<T: Pixel> RawDataFile<T> {
     }
     pub fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
         (0..self.length).map(move |i| self.frame(i))
+    }
+}
+
+pub struct ManyDataFiles<T: Pixel> {
+    files: Vec<RawDataFile<T>>,
+}
+
+impl<T: Pixel> ManyDataFiles<T> {
+    pub fn from_raw_files(file_paths: &[&str], n_rows: usize, n_cols: usize) -> Self {
+        let files = file_paths
+            .iter()
+            .map(|path| RawDataFile::<T>::from_raw_file(path, n_rows, n_cols))
+            .collect();
+        Self { files }
+    }
+    pub fn len(&self) -> usize {
+        self.files.iter().map(|f| f.len()).sum()
+    }
+    pub fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
+        self.files.iter().flat_map(|file| file.frames())
     }
 }
 

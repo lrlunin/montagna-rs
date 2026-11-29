@@ -1,7 +1,7 @@
+use montagna::cluster_file::{ClusterFile, LegacyClusterFile};
 use montagna::defs::FrameClusters;
-use montagna::legacy_cluster_file::LegacyClusterFile;
 fn main() {
-    let mut legacy_cluster_file = LegacyClusterFile::create("legacy_clusters.clust")
+    let mut legacy_cluster_file = LegacyClusterFile::<9>::create("legacy_clusters.clust")
         .expect("Failed to open legacy cluster file");
     for frame_index in 0..10 {
         legacy_cluster_file

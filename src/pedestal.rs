@@ -1,18 +1,10 @@
-use std::error::Error;
-use std::fmt;
+use ndarray::{Array2, ArrayView2, Zip};
 
-use ndarray::{Array2, ArrayView2, ArrayView3, Zip};
-
-use crate::pedestal;
-
-/// Common interface of pedestal estimators.
 pub trait Pedestal {
-    /// Per-pixel mean.
     fn mean(&self) -> ArrayView2<'_, f64>;
-    /// Per-pixel population standard deviation.
-    fn std(&self) -> Array2<f64>;
-    /// Updates a single pixel with a new value.
-    fn push_value(&mut self, row: usize, col: usize, value: u16);
+    fn mean_at(&self, row: usize, col: usize) -> f64;
+    fn std(&self) -> ArrayView2<'_, f64>;
+    fn std_at(&self, row: usize, col: usize) -> f64;
 }
 
 #[derive(Debug, Clone)]
@@ -37,22 +29,20 @@ pub struct PedestalView {
     std: Array2<f64>,
 }
 
-impl PedestalView {
-    pub fn mean(&self) -> ArrayView2<'_, f64> {
+impl Pedestal for PedestalView {
+    fn mean(&self) -> ArrayView2<'_, f64> {
         self.mean.view()
     }
 
-    #[inline]
-    pub fn mean_at(&self, row: usize, col: usize) -> f64 {
+    fn mean_at(&self, row: usize, col: usize) -> f64 {
         self.mean[[row, col]]
     }
 
-    pub fn std(&self) -> ArrayView2<'_, f64> {
+    fn std(&self) -> ArrayView2<'_, f64> {
         self.std.view()
     }
 
-    #[inline]
-    pub fn std_at(&self, row: usize, col: usize) -> f64 {
+    fn std_at(&self, row: usize, col: usize) -> f64 {
         self.std[[row, col]]
     }
 }
@@ -65,10 +55,6 @@ pub struct FastPedestal {
 }
 
 impl FastPedestal {
-    /// Creates an empty pedestal that becomes ready after `n_samples` init frames.
-    ///
-    /// # Errors
-    ///
     pub fn from_frames(pedestal_frames: &[ArrayView2<u16>]) -> Self {
         let samples = pedestal_frames.len();
 

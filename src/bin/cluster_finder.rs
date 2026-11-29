@@ -1,9 +1,11 @@
 use std::time::Instant;
 
+use montagna::cluster_file;
+use montagna::cluster_file::ClusterFile;
 use montagna::cluster_finder;
-use montagna::legacy_cluster_file;
 use montagna::pedestal;
 use montagna::raw_data_file;
+
 fn main() {
     println!("Hello, world!");
     let raw_data_file = raw_data_file::RawDataFile::<u16>::from_raw_file(
@@ -30,7 +32,7 @@ fn main() {
     // println!("Pedestal std: {:?}", fast_pedestal.std()[[0, 0]]);
     println!("Pedestal calculation took: {:.2?}", elapsed);
 
-    let mut cluster_finder = cluster_finder::ClusterFinder::new(fast_pedestal.clone(), 5.0, 3);
+    let mut cluster_finder = cluster_finder::ClusterFinder::<9>::new(fast_pedestal.clone(), 5.0);
     let start: Instant = Instant::now();
     for frame_view in data_file.frames() {
         let clusters = cluster_finder.find_clusters(
@@ -41,11 +43,15 @@ fn main() {
     let elapsed = start.elapsed();
     println!("Cluster finding took: {:.2?}", elapsed);
 
-    let mut cluster_finder_mt = cluster_finder::ClusterFinderMT::new(fast_pedestal, 5.0, 3, 16);
+    let mut cluster_finder_mt =
+        cluster_finder::ClusterFinderMT::<9>::new(fast_pedestal, 5.0, 3, 16);
+    let mut black_hole_sink = cluster_file::BlackHoleFrameClustersSink::<9>::new();
     let mut legacy_cluster_file =
-        legacy_cluster_file::LegacyClusterFile::create("legacy_clusters.clust")
+        cluster_file::LegacyClusterFile::<9>::create("legacy_clusters.clust")
             .expect("Failed to open legacy cluster file");
-    let mut vec_sink = Vec::<montagna::defs::FrameClusters>::new();
+    let mut cluster_file = cluster_file::HDFClusterFile::<3, 3, 9>::create("clusters.h5")
+        .expect("Failed to open cluster file");
+    let mut vec_sink = Vec::<montagna::defs::FrameClusters<9>>::new();
     vec_sink.reserve(50_000);
     let start: Instant = Instant::now();
     let result = cluster_finder_mt.find_clusters(
@@ -54,7 +60,7 @@ fn main() {
             .map(|f| f.frame_view)
             .collect::<Vec<_>>()
             .as_slice(),
-        &mut vec_sink,
+        &mut black_hole_sink,
         // &mut legacy_cluster_file,
     );
     let elapsed = start.elapsed();

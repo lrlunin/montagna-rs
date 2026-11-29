@@ -1,4 +1,3 @@
-use crate::defs::ReadoutSpeed;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::time::Duration;
 
@@ -29,6 +28,16 @@ pub struct ScanParameters {
     pub step_size: i64,
     #[serde(rename = "dac settle time ns")]
     pub dac_settle_time_ns: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")] // FullSpeed <-> "full_speed"
+pub enum ReadoutSpeed {
+    FullSpeed,
+    HalfSpeed,
+    QuarterSpeed,
+    #[serde(other)] // any other string -> Unknown
+    Unknown,
 }
 
 fn de_duration<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {

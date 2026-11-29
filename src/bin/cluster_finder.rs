@@ -23,7 +23,7 @@ fn main() {
     let fast_pedestal = pedestal::FastPedestal::from_frames(
         raw_data_file
             .frames()
-            .map(|f| f.frame_view)
+            .map(|f| f.data_view)
             .collect::<Vec<_>>()
             .as_slice(),
     );
@@ -36,8 +36,8 @@ fn main() {
     let start: Instant = Instant::now();
     for frame_view in data_file.frames() {
         let clusters = cluster_finder.find_clusters(
-            &frame_view.frame_view,
-            frame_view.header_ref.frame_number as usize,
+            &frame_view.data_view,
+            frame_view.header_view.frame_number as usize,
         );
     }
     let elapsed = start.elapsed();
@@ -51,13 +51,13 @@ fn main() {
             .expect("Failed to open legacy cluster file");
     let mut cluster_file = cluster_file::HDFClusterFile::<3, 3, 9>::create("clusters.h5")
         .expect("Failed to open cluster file");
-    let mut vec_sink = Vec::<montagna::defs::FrameClusters<9>>::new();
+    let mut vec_sink = Vec::<montagna::cluster::FrameClusters<9>>::new();
     vec_sink.reserve(50_000);
     let start: Instant = Instant::now();
     let result = cluster_finder_mt.find_clusters(
         &data_file
             .frames()
-            .map(|f| f.frame_view)
+            .map(|f| f.data_view)
             .collect::<Vec<_>>()
             .as_slice(),
         &mut black_hole_sink,

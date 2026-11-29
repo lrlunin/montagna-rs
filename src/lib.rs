@@ -1,6 +1,8 @@
+pub mod cluster;
 pub mod cluster_file;
 pub mod cluster_finder;
-pub mod defs;
+pub mod frame;
+pub mod frame_op;
 pub mod json_master_file;
 pub mod pedestal;
 pub mod raw_data_file;

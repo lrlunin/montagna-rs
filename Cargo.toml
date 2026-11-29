@@ -23,6 +23,10 @@ path = "src/bin/data_generator.rs"
 name = "legacy_cluster_file"
 path = "src/bin/legacy_cluster_file.rs"
 
+[[bin]]
+name = "crop_frames"
+path = "src/bin/crop_frames.rs"
+
 [features]
 python = ["pyo3"]
 cuda = ["cuda-device", "cuda-host", "cuda-core"]

@@ -1,28 +1,11 @@
+use crate::frame::{FrameRecord, FrameView, Pixel};
 use memmap2::Mmap;
 use ndarray::ArrayView2;
-use zerocopy::{FromBytes, Immutable, KnownLayout};
+use zerocopy::FromBytes;
 
-use crate::defs::FrameHeader;
+use crate::frame::FrameHeader;
 use std::fs::File;
 use std::marker::PhantomData;
-
-pub trait Pixel: FromBytes + Immutable + KnownLayout + Copy {}
-
-impl Pixel for u16 {}
-impl Pixel for u32 {}
-impl Pixel for u64 {}
-
-#[derive(FromBytes, Immutable, KnownLayout)]
-#[repr(C)]
-pub struct FrameRecord<T> {
-    pub header: FrameHeader,
-    pub data: [T],
-}
-
-pub struct FrameView<'a, T> {
-    pub header_ref: &'a FrameHeader,
-    pub frame_view: ArrayView2<'a, T>,
-}
 
 pub struct RawDataFile<T: Pixel> {
     mmap: Mmap,
@@ -57,8 +40,8 @@ impl<T: Pixel> RawDataFile<T> {
         let frame_record =
             FrameRecord::<T>::ref_from_bytes_with_elems(bytes, num_data_elements).unwrap();
         FrameView {
-            header_ref: &frame_record.header,
-            frame_view: ArrayView2::<T>::from_shape((self.n_cols, self.n_rows), &frame_record.data)
+            header_view: &frame_record.header,
+            data_view: ArrayView2::<T>::from_shape((self.n_cols, self.n_rows), &frame_record.data)
                 .unwrap(),
         }
     }
@@ -124,8 +107,8 @@ mod tests {
         let raw = RawDataFile::<T>::from_raw_file(path.to_str().unwrap(), n_rows, n_cols);
         for f in 0..n_frames {
             let frame = raw.frame(f as usize);
-            assert_eq!(frame.header_ref.frame_number, f);
-            let got: Vec<T> = frame.frame_view.iter().copied().collect();
+            assert_eq!(frame.header_view.frame_number, f);
+            let got: Vec<T> = frame.data_view.iter().copied().collect();
             let want: Vec<T> = (0..(n_rows * n_cols) as u64)
                 .map(|i| from_u64(f * 100 + i))
                 .collect();

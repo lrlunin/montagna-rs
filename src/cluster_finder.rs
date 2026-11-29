@@ -1,6 +1,6 @@
+use crate::cluster::FrameClusters;
+use crate::cluster::{ClusterSize, Size};
 use crate::cluster_file::{ClusterWriteError, FrameClustersSink};
-use crate::defs::FrameClusters;
-use crate::defs::{ClusterSize, Size};
 use crate::pedestal::{FastPedestal, Pedestal};
 
 use std::sync::atomic::{AtomicUsize, Ordering};

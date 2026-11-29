@@ -1,4 +1,4 @@
-use montagna::defs::FrameHeader;
+use montagna::frame::FrameHeader;
 use rand;
 use rand::{SeedableRng, rngs::StdRng};
 use rand_distr::{Distribution, Normal};

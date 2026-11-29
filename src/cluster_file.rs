@@ -1,5 +1,5 @@
-use crate::defs::FrameClusters;
-use crate::defs::{ClusterSize, Size};
+use crate::cluster::FrameClusters;
+use crate::cluster::{ClusterSize, Size};
 use rust_hdf5::{H5File, Hdf5Error};
 use std::fs::File;
 use std::io::prelude::*;

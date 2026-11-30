@@ -58,3 +58,61 @@ impl<T: Pixel> SplitFrameOp<T> for CropMultiple {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::frame::FrameHeader;
+    use ndarray::{Array2, array};
+    use zerocopy::FromZeros;
+
+    fn crop(data: Array2<u16>, roi: Roi) -> Array2<u16> {
+        let header = FrameHeader::new_zeroed();
+        let view = FrameView {
+            header_view: &header,
+            data_view: data.view(),
+        };
+        Crop { roi }.apply_to_view(view).to_owned_frame().data_owned
+    }
+
+    #[test]
+    fn crop_2x2() {
+        let pixels = array![[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+        let expected = array![[5, 6], [8, 9]];
+        assert_eq!(
+            crop(
+                pixels,
+                Roi {
+                    x_start: 1,
+                    x_end: 3,
+                    y_start: 1,
+                    y_end: 3
+                }
+            ),
+            expected
+        );
+    }
+    #[test]
+    fn crop_5x7() {
+        let pixels = array![
+            [1, 2, 3, 4, 5, 6, 7],
+            [8, 9, 10, 11, 12, 13, 14],
+            [15, 16, 17, 18, 19, 20, 21],
+            [22, 23, 24, 25, 26, 27, 28],
+            [29, 30, 31, 32, 33, 34, 35]
+        ];
+        let expected = array![[10, 11], [17, 18], [24, 25]];
+        assert_eq!(
+            crop(
+                pixels,
+                Roi {
+                    x_start: 2,
+                    x_end: 4,
+                    y_start: 1,
+                    y_end: 4
+                }
+            ),
+            expected
+        );
+    }
+}

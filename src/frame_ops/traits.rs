@@ -1,12 +1,4 @@
 use crate::frame::{FrameOwned, FrameView, Pixel};
-use ndarray::s;
-
-pub struct Roi {
-    pub x_start: usize,
-    pub x_end: usize,
-    pub y_start: usize,
-    pub y_end: usize,
-}
 
 impl<T: Pixel> FrameOwned<T> {
     /// Borrow the frame as a view (no copy).
@@ -199,55 +191,3 @@ pub trait PipeExt: Iterator + Sized {
 }
 
 impl<I: Iterator> PipeExt for I {}
-
-/// Crop a view to `roi` without copying. The result keeps the input's lifetime.
-fn crop_view<'a, T: Pixel>(frame: &FrameView<'a, T>, r: &Roi) -> FrameView<'a, T> {
-    FrameView {
-        header_view: frame.header_view,
-        // ArrayView is Copy: this copies only pointer/shape/strides.
-        data_view: frame
-            .data_view
-            .slice_move(s![r.y_start..r.y_end, r.x_start..r.x_end]),
-    }
-}
-
-pub struct Crop {
-    pub roi: Roi,
-}
-
-impl<T: Pixel> ImmutableFrameOp<T> for Crop {
-    fn apply_to_view<'a>(&self, frame_view: FrameView<'a, T>) -> FrameView<'a, T> {
-        crop_view(&frame_view, &self.roi)
-    }
-
-    fn apply_to_owned(&self, mut frame: FrameOwned<T>) -> FrameOwned<T> {
-        let r = &self.roi;
-        // Adjusts pointer/shape/strides; the buffer is kept as-is.
-        frame
-            .data_owned
-            .slice_collapse(s![r.y_start..r.y_end, r.x_start..r.x_end]);
-        frame
-    }
-}
-
-/// Produces one output per ROI, in the order of `rois`.
-pub struct CropMultiple {
-    pub rois: Vec<Roi>,
-}
-
-impl<T: Pixel> SplitFrameOp<T> for CropMultiple {
-    /// N views into the same underlying buffer, no pixel copy.
-    fn split_view<'a>(&self, frame: FrameView<'a, T>) -> Vec<FrameView<'a, T>> {
-        self.rois.iter().map(|r| crop_view(&frame, r)).collect()
-    }
-
-    /// N independent owned frames. An owned buffer has one owner, so each
-    /// ROI is copied out; only the ROI pixels are copied, not the full frame.
-    fn split_owned(&self, frame: FrameOwned<T>) -> Vec<FrameOwned<T>> {
-        let view = frame.view();
-        self.rois
-            .iter()
-            .map(|r| crop_view(&view, r).to_owned_frame())
-            .collect()
-    }
-}

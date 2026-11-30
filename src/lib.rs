@@ -4,7 +4,7 @@ pub mod cluster_finder;
 pub mod eta;
 pub mod eta_interpolator;
 pub mod frame;
-pub mod frame_op;
+pub mod frame_ops;
 pub mod json_master_file;
 pub mod pedestal;
 pub mod raw_data_file;

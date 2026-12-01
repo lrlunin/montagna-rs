@@ -1,4 +1,4 @@
-use crate::cluster::{ClusterSize, FrameClusters, Size};
+use super::cluster::{ClusterSize, FrameClusters, Size};
 
 pub trait SubClusterSize {
     const SUBCLUSTER_SIDE: usize;

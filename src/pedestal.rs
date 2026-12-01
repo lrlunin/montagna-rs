@@ -1,4 +1,6 @@
+use crate::binary_dump::BinaryDump;
 use ndarray::{Array2, ArrayView2, Zip};
+use serde::{Deserialize, Serialize};
 
 pub trait Pedestal {
     fn mean(&self) -> ArrayView2<'_, f64>;
@@ -7,7 +9,7 @@ pub trait Pedestal {
     fn std_at(&self, row: usize, col: usize) -> f64;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PedestalMutable {
     inv_samples: f64,
     sum: Array2<i64>,
@@ -23,7 +25,7 @@ impl PedestalMutable {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PedestalView {
     mean: Array2<f64>,
     std: Array2<f64>,
@@ -47,11 +49,11 @@ impl Pedestal for PedestalView {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FastPedestal {
     pedestal_mutable: PedestalMutable,
     /// Cached mean: read far more often than written (e.g. by a cluster finder).
-    pedestal_view: PedestalView,
+    pub pedestal_view: PedestalView,
 }
 
 impl FastPedestal {
@@ -111,6 +113,8 @@ impl FastPedestal {
             });
     }
 }
+
+impl BinaryDump for FastPedestal {}
 
 #[cfg(test)]
 mod tests {

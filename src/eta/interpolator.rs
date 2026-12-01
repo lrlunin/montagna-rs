@@ -11,11 +11,11 @@
 
 use std::fmt;
 
-use ndarray::{Array2, Array3, ArrayView1, ArrayView3, ArrayViewMut1, Zip};
-
-use crate::cluster::{ClusterSize, FrameClusters, Size};
+use crate::binary_dump::BinaryDump;
+use crate::clusters::{ClusterSize, FrameClusters, Size, SubClusters};
 use crate::eta::{Eta, Etas};
-use crate::subcluster::SubClusters;
+use ndarray::{Array2, Array3, ArrayView1, ArrayView3, ArrayViewMut1, Zip};
+use serde::{Deserialize, Serialize};
 
 /// Array axis of eta x in the counts and lookup tables.
 const X: ndarray::Axis = ndarray::Axis(0);
@@ -23,7 +23,7 @@ const X: ndarray::Axis = ndarray::Axis(0);
 const Y: ndarray::Axis = ndarray::Axis(1);
 
 /// Which eta function turns a 2x2 sub-cluster into `(x, y)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum EtaKind {
     /// [`crate::eta::eta2`]: row and column through the centre pixel.
     Eta2,
@@ -41,7 +41,7 @@ impl EtaKind {
 }
 
 /// How the eta histogram is turned into the two lookup tables.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Transform {
     /// `u_x = F(eta_x | eta_y)`, `u_y = F(eta_y | eta_x)`.
     /// Matches aare's `Interpolator(etacube, ...)` constructor.
@@ -104,7 +104,7 @@ impl std::error::Error for HistogramError {}
 /// Bins are half-open `[lo, hi)`, except the last one, which also contains
 /// its upper edge (the `numpy.histogram` convention). This keeps an eta of
 /// exactly `1.0` inside a histogram whose last edge is `1.0`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BinEdges(Vec<f64>);
 
 impl BinEdges {
@@ -147,7 +147,7 @@ impl BinEdges {
 /// 3D histogram of `(eta_x, eta_y, energy)` from a flat-field measurement.
 ///
 /// Counts are indexed `[ix, iy, ie]`, the layout of aare's `etacube`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EtaHistogram {
     kind: EtaKind,
     x: BinEdges,
@@ -265,6 +265,8 @@ impl EtaHistogram {
     }
 }
 
+impl BinaryDump for EtaHistogram {}
+
 /// Interpolated photon hits of one frame.
 ///
 /// Positions are in pixel units: pixel `i` spans `[i, i + 1)`, so `2.5` is the
@@ -295,7 +297,7 @@ impl Photons {
 }
 
 /// Maps eta values to sub-pixel photon positions.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Interpolator {
     histogram: EtaHistogram,
     /// Lookup table of `(u_x, u_y)`, each in `[0, 1]`, indexed like the
@@ -414,6 +416,8 @@ fn normalised_cdf(counts: ArrayView1<'_, f64>, mut cdf: ArrayViewMut1<'_, f64>) 
         cdf /= total;
     }
 }
+
+impl BinaryDump for Interpolator {}
 
 #[cfg(test)]
 mod tests {

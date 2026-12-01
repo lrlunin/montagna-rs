@@ -1,14 +1,13 @@
-pub mod cluster;
-pub mod cluster_file;
+pub mod binary_dump;
+
 pub mod cluster_finder;
+pub mod clusters;
 pub mod eta;
-pub mod eta_interpolator;
+pub mod files;
 pub mod frame;
 pub mod frame_ops;
 pub mod json_master_file;
 pub mod pedestal;
-pub mod raw_data_file;
-pub mod subcluster;
 
 #[cfg(feature = "python")]
 #[pyo3::pymodule]

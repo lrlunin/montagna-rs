@@ -1,7 +1,8 @@
-use crate::cluster::FrameClusters;
-use crate::cluster::{ClusterSize, Size};
-use crate::cluster_file::{ClusterWriteError, FrameClustersSink};
+use crate::binary_dump::BinaryDump;
+use crate::clusters::{ClusterSize, FrameClusters, Size};
+use crate::files::{ClusterWriteError, FrameClustersSink};
 use crate::pedestal::{FastPedestal, Pedestal};
+use serde::{Deserialize, Serialize};
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -13,6 +14,7 @@ macro_rules! cluster_valid_range {
         ::core::cmp::max(0, c - h)..=::core::cmp::min(n - 1, c + h)
     }};
 }
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClusterFinder<const N: usize>
 where
     Size<N>: ClusterSize,
@@ -103,6 +105,9 @@ where
     }
 }
 
+impl<const N: usize> BinaryDump for ClusterFinder<N> where Size<N>: ClusterSize {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClusterFinderMT<const N: usize>
 where
     Size<N>: ClusterSize,

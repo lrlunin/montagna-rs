@@ -1,4 +1,5 @@
-use crate::frame::{FrameRecord, FrameView, Pixel};
+use super::traits::RawFileReadable;
+use crate::frame::{FrameRecord, FrameView, PixelType};
 use memmap2::Mmap;
 use ndarray::ArrayView2;
 use zerocopy::FromBytes;
@@ -7,7 +8,7 @@ use crate::frame::FrameHeader;
 use std::fs::File;
 use std::marker::PhantomData;
 
-pub struct RawDataFile<T: Pixel> {
+pub struct MmapRawDataFile<T: PixelType> {
     mmap: Mmap,
     n_rows: usize,
     n_cols: usize,
@@ -16,8 +17,8 @@ pub struct RawDataFile<T: Pixel> {
     _pixel: PhantomData<T>,
 }
 
-impl<T: Pixel> RawDataFile<T> {
-    pub fn from_raw_file(file_path: &str, n_rows: usize, n_cols: usize) -> Self {
+impl<T: PixelType> RawFileReadable<T> for MmapRawDataFile<T> {
+    fn from_raw_file(file_path: &str, n_rows: usize, n_cols: usize) -> Self {
         let file = File::open(file_path).unwrap();
         let mmap = unsafe { Mmap::map(&file).unwrap() };
         let num_data_elements = n_rows * n_cols;
@@ -30,10 +31,10 @@ impl<T: Pixel> RawDataFile<T> {
             n_cols,
             record_size,
             length,
-            _pixel: PhantomData,
+            _pixel: PhantomData::<T>,
         }
     }
-    pub fn frame(&self, index: usize) -> FrameView<'_, T> {
+    fn frame(&self, index: usize) -> FrameView<'_, T> {
         let offset = index * self.record_size;
         let bytes = &self.mmap[offset..offset + self.record_size];
         let num_data_elements = self.n_rows * self.n_cols;
@@ -45,31 +46,11 @@ impl<T: Pixel> RawDataFile<T> {
                 .unwrap(),
         }
     }
-    pub fn len(&self) -> usize {
+    fn len(&self) -> usize {
         self.length
     }
-    pub fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
+    fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
         (0..self.length).map(move |i| self.frame(i))
-    }
-}
-
-pub struct ManyDataFiles<T: Pixel> {
-    files: Vec<RawDataFile<T>>,
-}
-
-impl<T: Pixel> ManyDataFiles<T> {
-    pub fn from_raw_files(file_paths: &[&str], n_rows: usize, n_cols: usize) -> Self {
-        let files = file_paths
-            .iter()
-            .map(|path| RawDataFile::<T>::from_raw_file(path, n_rows, n_cols))
-            .collect();
-        Self { files }
-    }
-    pub fn len(&self) -> usize {
-        self.files.iter().map(|f| f.len()).sum()
-    }
-    pub fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
-        self.files.iter().flat_map(|file| file.frames())
     }
 }
 
@@ -84,7 +65,7 @@ mod tests {
     /// then checks every frame reads back with the right header and data.
     fn round_trip<T>(to_le: impl Fn(u64) -> Vec<u8>, from_u64: impl Fn(u64) -> T)
     where
-        T: Pixel + PartialEq + std::fmt::Debug,
+        T: PixelType + PartialEq + std::fmt::Debug,
     {
         let (n_rows, n_cols, n_frames) = (4usize, 4usize, 3u64);
         let path = std::env::temp_dir().join(format!(
@@ -104,7 +85,7 @@ mod tests {
             }
         }
 
-        let raw = RawDataFile::<T>::from_raw_file(path.to_str().unwrap(), n_rows, n_cols);
+        let raw = MmapRawDataFile::<T>::from_raw_file(path.to_str().unwrap(), n_rows, n_cols);
         for f in 0..n_frames {
             let frame = raw.frame(f as usize);
             assert_eq!(frame.header_view.frame_number, f);
@@ -125,10 +106,5 @@ mod tests {
     #[test]
     fn reads_u32() {
         round_trip::<u32>(|v| (v as u32).to_le_bytes().to_vec(), |v| v as u32);
-    }
-
-    #[test]
-    fn reads_u64() {
-        round_trip::<u64>(|v| v.to_le_bytes().to_vec(), |v| v);
     }
 }

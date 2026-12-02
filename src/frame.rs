@@ -1,11 +1,32 @@
+use num_traits::{NumCast, PrimInt, Unsigned};
+
 use ndarray::{Array2, ArrayView2};
+use serde::{Serialize, de::DeserializeOwned};
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 
-pub trait Pixel: FromBytes + Immutable + KnownLayout + Copy {}
+pub trait PixelType:
+    'static
+    + FromBytes
+    + Send
+    + Sync
+    + IntoBytes
+    + Immutable
+    + KnownLayout
+    + Copy
+    + Clone
+    + Serialize
+    + Default
+    + PrimInt
+    + NumCast
+    + Unsigned
+    + DeserializeOwned
+    + Into<f64>
+    + Into<i64>
+{
+}
 
-impl Pixel for u16 {}
-impl Pixel for u32 {}
-impl Pixel for u64 {}
+impl PixelType for u16 {}
+impl PixelType for u32 {}
 
 #[derive(IntoBytes, FromBytes, Immutable, KnownLayout, Debug, Clone, Copy)]
 #[repr(C)]
@@ -26,12 +47,12 @@ pub struct FrameHeader {
     pub packet_mask: [u8; 64],
 }
 
-pub struct FrameOwned<T> {
+pub struct FrameOwned<T: PixelType> {
     pub header_owned: FrameHeader,
     pub data_owned: Array2<T>,
 }
 
-pub struct FrameView<'a, T> {
+pub struct FrameView<'a, T: PixelType> {
     pub header_view: &'a FrameHeader,
     pub data_view: ArrayView2<'a, T>,
 }

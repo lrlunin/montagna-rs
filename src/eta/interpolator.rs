@@ -12,7 +12,10 @@
 use std::fmt;
 
 use crate::binary_dump::BinaryDump;
-use crate::clusters::{ClusterSize, FrameClusters, Size, SubClusters};
+use crate::clusters::{
+    ClusterShape, ClusterValueType, FrameClusters, SubClusterShape, SubClusters,
+    SupportedClusterShape, SupportedSubClusterShape,
+};
 use crate::eta::{Eta, Etas};
 use ndarray::{Array2, Array3, ArrayView1, ArrayView3, ArrayViewMut1, Zip};
 use serde::{Deserialize, Serialize};
@@ -32,7 +35,7 @@ pub enum EtaKind {
 }
 
 impl EtaKind {
-    fn compute(self, subclusters: &SubClusters<4>) -> Etas {
+    fn compute<T: ClusterValueType>(self, subclusters: &SubClusters<T, 2, 2, 4>) -> Etas {
         match self {
             Self::Eta2 => subclusters.eta2(),
             Self::FullEta2 => subclusters.full_eta2(),
@@ -210,11 +213,14 @@ impl EtaHistogram {
     /// brightest 2x2 sub-cluster of each.
     ///
     /// Returns how many clusters fell outside the bins and were not counted.
-    pub fn fill<const N: usize>(&mut self, frame: &FrameClusters<N>) -> usize
+    pub fn fill<T: ClusterValueType, const W: usize, const H: usize, const N: usize>(
+        &mut self,
+        frame: &FrameClusters<T, W, H, N>,
+    ) -> usize
     where
-        Size<N>: ClusterSize,
+        ClusterShape<W, H, N>: SupportedClusterShape,
     {
-        let etas = self.kind.compute(&frame.max_subclusters::<4>());
+        let etas = self.kind.compute(&frame.max_subclusters::<2, 2, 4>());
         let mut outside = 0;
         for ((&x, &y), &sum) in etas.xs.iter().zip(&etas.ys).zip(&etas.sums) {
             match self.bin(x, y, sum) {
@@ -371,11 +377,15 @@ impl Interpolator {
     /// with `u_x = 1` at the centre of its right pixel. In numbers:
     /// `x = cluster_x + shift_x - 0.5 + u_x`, and the same for y.
     #[must_use]
-    pub fn interpolate<const N: usize>(&self, frame: &FrameClusters<N>) -> Photons
+    pub fn interpolate<T: ClusterValueType, const W: usize, const H: usize, const N: usize>(
+        &self,
+        frame: &FrameClusters<T, W, H, N>,
+    ) -> Photons
     where
-        Size<N>: ClusterSize,
+        ClusterShape<W, H, N>: SupportedClusterShape,
+        // The brightest 2x2 sub-cluster of each cluster.
     {
-        let subclusters = frame.max_subclusters::<4>();
+        let subclusters = frame.max_subclusters::<2, 2, 4>();
         let etas = self.histogram.kind.compute(&subclusters);
 
         let mut photons = Photons {
@@ -558,8 +568,8 @@ mod tests {
     }
 
     /// 3x3 clusters around pixel (10, 10) for photons on a 200x200 grid inside it.
-    fn flat_field() -> (FrameClusters<9>, Vec<(f64, f64)>) {
-        let mut frame = FrameClusters::<9>::default();
+    fn flat_field() -> (FrameClusters<i16, 3, 3, 9>, Vec<(f64, f64)>) {
+        let mut frame = FrameClusters::<i16, 3, 3, 9>::default();
         let mut truth = Vec::new();
         let steps = 200;
         for a in 0..steps {

@@ -1,7 +1,8 @@
 use crate::binary_dump::BinaryDump;
+use crate::frame::PixelType;
 use ndarray::{Array2, ArrayView2, Zip};
 use serde::{Deserialize, Serialize};
-
+use std::marker::PhantomData;
 pub trait Pedestal {
     fn mean(&self) -> ArrayView2<'_, f64>;
     fn mean_at(&self, row: usize, col: usize) -> f64;
@@ -10,17 +11,21 @@ pub trait Pedestal {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PedestalMutable {
+#[serde(bound = "")]
+pub struct PedestalMutable<P: PixelType> {
     inv_samples: f64,
     sum: Array2<i64>,
     sum2: Array2<i64>,
+    #[serde(skip)]
+    _phantom: PhantomData<P>,
 }
 
-impl PedestalMutable {
-    pub fn push_value(&mut self, row: usize, col: usize, value: u16) {
+impl<P: PixelType> PedestalMutable<P> {
+    pub fn push_value(&mut self, row: usize, col: usize, value: P) {
         let inv = self.inv_samples;
-        self.sum[[row, col]] += value as i64 - (self.sum[[row, col]] as f64 * inv).round() as i64;
-        self.sum2[[row, col]] += i64::from(value) * i64::from(value)
+        self.sum[[row, col]] +=
+            Into::<i64>::into(value) - (self.sum[[row, col]] as f64 * inv).round() as i64;
+        self.sum2[[row, col]] += Into::<i64>::into(value) * Into::<i64>::into(value)
             - (self.sum2[[row, col]] as f64 * inv).round() as i64;
     }
 }
@@ -50,14 +55,15 @@ impl Pedestal for PedestalView {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FastPedestal {
-    pedestal_mutable: PedestalMutable,
+#[serde(bound = "")]
+pub struct FastPedestal<P: PixelType> {
+    pedestal_mutable: PedestalMutable<P>,
     /// Cached mean: read far more often than written (e.g. by a cluster finder).
     pub pedestal_view: PedestalView,
 }
 
-impl FastPedestal {
-    pub fn from_frames(pedestal_frames: &[ArrayView2<u16>]) -> Self {
+impl<P: PixelType> FastPedestal<P> {
+    pub fn from_frames(pedestal_frames: &[ArrayView2<P>]) -> Self {
         let samples = pedestal_frames.len();
 
         let mut pedestal = Self::new(400, 400, samples as u32).unwrap();
@@ -66,8 +72,8 @@ impl FastPedestal {
                 .and(&mut pedestal.pedestal_mutable.sum2)
                 .and(frame)
                 .for_each(|sum, sum2, &frame| {
-                    *sum += frame as i64;
-                    *sum2 += i64::from(frame) * i64::from(frame);
+                    *sum += Into::<i64>::into(frame);
+                    *sum2 += Into::<i64>::into(frame) * Into::<i64>::into(frame);
                 });
         }
         pedestal.update_mean();
@@ -80,10 +86,11 @@ impl FastPedestal {
             return Err(());
         }
         Ok(Self {
-            pedestal_mutable: PedestalMutable {
+            pedestal_mutable: PedestalMutable::<P> {
                 inv_samples: 1.0 / f64::from(n_samples),
                 sum: Array2::default((rows, cols)),
                 sum2: Array2::default((rows, cols)),
+                _phantom: PhantomData::<P>,
             },
             pedestal_view: PedestalView {
                 mean: Array2::default((rows, cols)),
@@ -92,7 +99,7 @@ impl FastPedestal {
         })
     }
 
-    pub fn split(&mut self) -> (&PedestalView, &mut PedestalMutable) {
+    pub fn split(&mut self) -> (&PedestalView, &mut PedestalMutable<P>) {
         (&self.pedestal_view, &mut self.pedestal_mutable)
     }
 
@@ -113,8 +120,7 @@ impl FastPedestal {
             });
     }
 }
-
-impl BinaryDump for FastPedestal {}
+impl<P: PixelType> BinaryDump for FastPedestal<P> {}
 
 #[cfg(test)]
 mod tests {
@@ -145,14 +151,14 @@ mod tests {
 
     #[test]
     fn new_rejects_zero_dimensions() {
-        assert!(FastPedestal::new(0, COLS, SAMPLES as u32).is_err());
-        assert!(FastPedestal::new(ROWS, 0, SAMPLES as u32).is_err());
-        assert!(FastPedestal::new(ROWS, COLS, 0).is_err());
+        assert!(FastPedestal::<u16>::new(0, COLS, SAMPLES as u32).is_err());
+        assert!(FastPedestal::<u16>::new(ROWS, 0, SAMPLES as u32).is_err());
+        assert!(FastPedestal::<u16>::new(ROWS, COLS, 0).is_err());
     }
 
     #[test]
     fn new_creates_zeroed_pedestal() {
-        let pedestal = FastPedestal::new(ROWS, COLS, SAMPLES as u32).unwrap();
+        let pedestal = FastPedestal::<u16>::new(ROWS, COLS, SAMPLES as u32).unwrap();
         assert_eq!(pedestal.pedestal_view.mean().dim(), (ROWS, COLS));
         assert_eq!(pedestal.pedestal_view.std().dim(), (ROWS, COLS));
         assert!(pedestal.pedestal_view.mean().iter().all(|&m| m == 0.0));
@@ -163,7 +169,7 @@ mod tests {
     fn from_frames_recovers_gaussian_mean_and_std() {
         let frames = gaussian_frames();
         let views: Vec<_> = frames.outer_iter().collect();
-        let pedestal = FastPedestal::from_frames(&views);
+        let pedestal = FastPedestal::<u16>::from_frames(&views);
 
         assert_eq!(pedestal.pedestal_view.mean().dim(), (ROWS, COLS));
 

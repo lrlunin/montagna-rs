@@ -41,6 +41,7 @@ cuda-host   = { git = "https://github.com/NVIDIA/cuda-rust.git", optional = true
 
 memmap2 = "0.9"
 ndarray = { version = "0.17", features = ["serde"] }
+num-traits = "0.2"
 postcard = { version = "1", features = ["use-std"] }
 pre-commit-hooks = "0.3"
 

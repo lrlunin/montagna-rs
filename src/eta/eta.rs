@@ -1,4 +1,8 @@
-use crate::clusters::{ClusterSize, FrameClusters, Size, SubClusters};
+use core::num;
+
+use crate::clusters::{
+    ClusterShape, ClusterValueType, FrameClusters, SubClusters, SupportedClusterShape,
+};
 
 /// Eta value of one sub-cluster.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -50,12 +54,12 @@ impl FromIterator<Eta> for Etas {
 /// Eta2 of a 2x2 sub-cluster `[top-left, top-right, bottom-left, bottom-right]`:
 /// uses only the row and the column that pass through the centre pixel.
 #[must_use]
-pub fn eta2(values: [i16; 4], shift_x: u16, shift_y: u16) -> Eta {
+pub fn eta2<T: ClusterValueType>(values: [T; 4], shift_x: u16, shift_y: u16) -> Eta {
     debug_assert!(
         shift_x <= 1 && shift_y <= 1,
         "2x2 shifts are 0 or 1, got ({shift_x}, {shift_y})"
     );
-    let v = values.map(i32::from);
+    let v = values;
     // The centre pixel's position inside the window.
     let row = usize::from(shift_y == 0);
     let col = usize::from(shift_x == 0);
@@ -65,32 +69,35 @@ pub fn eta2(values: [i16; 4], shift_x: u16, shift_y: u16) -> Eta {
     Eta {
         x: ratio(right, left + right),
         y: ratio(lower, upper + lower),
-        sum: v.iter().sum(),
+        sum: values.iter().map(|&x| Into::<i32>::into(x)).sum(),
     }
 }
 
 /// Full eta2 of a 2x2 sub-cluster `[top-left, top-right, bottom-left, bottom-right]`:
 /// uses all four pixels.
 #[must_use]
-pub fn full_eta2(values: [i16; 4]) -> Eta {
-    let [tl, tr, bl, br] = values.map(i32::from);
+pub fn full_eta2<T: ClusterValueType>(values: [T; 4]) -> Eta {
+    let [tl, tr, bl, br] = values;
     let sum = tl + tr + bl + br;
     Eta {
         x: ratio(tr + br, sum),
         y: ratio(bl + br, sum),
-        sum,
+        sum: Into::<i32>::into(sum),
     }
 }
 
-fn ratio(numerator: i32, denominator: i32) -> f64 {
-    if denominator == 0 {
+fn ratio<T: ClusterValueType>(numerator: T, denominator: T) -> f64 {
+    if denominator == T::default() {
         0.0
     } else {
-        f64::from(numerator) / f64::from(denominator)
+        Into::<f64>::into(numerator) / Into::<f64>::into(denominator)
     }
 }
 
-impl SubClusters<4> {
+impl<T> SubClusters<T, 2, 2, 4>
+where
+    T: ClusterValueType,
+{
     /// Eta2 for every 2x2 sub-cluster.
     #[must_use]
     pub fn eta2(&self) -> Etas {
@@ -112,9 +119,10 @@ impl SubClusters<4> {
     }
 }
 
-impl<const N: usize> FrameClusters<N>
+impl<T: ClusterValueType, const WC: usize, const HC: usize, const NC: usize>
+    FrameClusters<T, WC, HC, NC>
 where
-    Size<N>: ClusterSize,
+    ClusterShape<WC, HC, NC>: SupportedClusterShape,
 {
     /// Eta2 for every cluster, via its brightest 2x2 sub-cluster.
     ///
@@ -122,12 +130,12 @@ where
     /// the shifts, for example for the interpolation.
     #[must_use]
     pub fn eta2(&self) -> Etas {
-        self.max_subclusters::<4>().eta2()
+        self.max_subclusters::<2, 2, 4>().eta2()
     }
 
     /// Full eta2 for every cluster, via its brightest 2x2 sub-cluster.
     #[must_use]
     pub fn full_eta2(&self) -> Etas {
-        self.max_subclusters::<4>().full_eta2()
+        self.max_subclusters::<2, 2, 4>().full_eta2()
     }
 }

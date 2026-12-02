@@ -13,8 +13,8 @@ where
     }
 }
 
-impl<P: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClusterFile<P, W, H, N> for BlackHoleClusterFile<W, H, N>
+impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+    FrameClusterFile<T, W, H, N> for BlackHoleClusterFile<W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
@@ -27,14 +27,14 @@ where
     }
 }
 
-impl<P: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersWritable<P, W, H, N> for BlackHoleClusterFile<W, H, N>
+impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+    FrameClustersWritable<T, W, H, N> for BlackHoleClusterFile<W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
     fn write_clusters(
         &mut self,
-        _frame_clusters: &FrameClusters<P, W, H, N>,
+        _frame_clusters: &FrameClusters<T, W, H, N>,
     ) -> Result<(), ClusterWriteError> {
         Ok(())
     }

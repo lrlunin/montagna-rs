@@ -66,7 +66,7 @@ where
         let n = clusters_ys.len();
 
         // Create a group for the frame index
-        let group_name = format!("frame_{:04}", frame_index);
+        let group_name = frame_index.to_string();
         let group = self.file.create_group(&group_name)?;
 
         // Write datasets for ys, xs, and values

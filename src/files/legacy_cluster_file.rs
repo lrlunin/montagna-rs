@@ -59,18 +59,24 @@ where
         frame_clusters: &FrameClusters<T, W, H, N>,
     ) -> Result<(), ClusterWriteError> {
         let frame_index = frame_clusters.frame_index;
+        self.file.write_all(&frame_index.as_bytes())?;
         let clusters_ys = &frame_clusters.clusters_ys;
         let clusters_xs = &frame_clusters.clusters_xs;
         let clusters_values = &frame_clusters.clusters_values;
-        assert!(clusters_ys.len() == clusters_xs.len());
-        assert!(clusters_ys.len() == clusters_values.len());
+
+        assert!(
+            clusters_ys.len() == clusters_xs.len() && clusters_ys.len() == clusters_values.len(),
+            "Clusters vectors must have the same length"
+        );
+        self.file
+            .write_all((clusters_values.len() as u32).as_bytes())?;
         for i in 0..clusters_ys.len() {
-            let cluster = LegacyCluster::<T, W, H, N> {
+            let legacy_cluster = LegacyCluster::<T, W, H, N> {
                 x: clusters_xs[i],
                 y: clusters_ys[i],
                 value: clusters_values[i],
             };
-            let bytes = cluster.as_bytes();
+            let bytes = legacy_cluster.as_bytes();
             self.file.write_all(&bytes)?;
         }
         Ok(())

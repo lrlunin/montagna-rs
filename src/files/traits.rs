@@ -1,10 +1,34 @@
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
-use crate::frame::{FrameRecord, FrameView, PixelType};
+use crate::frame::{FrameLike, FrameView, PixelType};
 
 pub trait RawFileWritable<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
+}
+
+/// Anything that can be looked at as a frame: a view or an owned frame.
+
+pub trait FrameSource<P: PixelType> {
+    /// `FrameView<'a, T>` for zero-copy sources, `FrameOwned<T>` for copying ones.
+    type Frame<'a>: FrameLike<Pixel = P>
+    where
+        Self: 'a;
+
+    fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self
+    where
+        Self: Sized;
+
+    fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    fn frame(&self, index: usize) -> Self::Frame<'_>;
+
+    fn frames(&self) -> impl Iterator<Item = Self::Frame<'_>> {
+        (0..self.len()).map(move |i| self.frame(i))
+    }
 }
 
 pub trait RawFileReadable<P: PixelType> {

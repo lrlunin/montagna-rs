@@ -1,5 +1,5 @@
 use super::ImmutableFrameOp;
-use crate::frame::{FrameOwned, FrameView, Pixel};
+use crate::frame::FrameLayout;
 use ndarray::s;
 
 pub enum CounterClockWiseRotation {
@@ -7,25 +7,6 @@ pub enum CounterClockWiseRotation {
     Degrees90,
     Degrees180,
     Degrees270,
-}
-
-fn rotate_view<'a, T: Pixel>(
-    frame: &FrameView<'a, T>,
-    rotation: &CounterClockWiseRotation,
-) -> FrameView<'a, T> {
-    FrameView {
-        header_view: frame.header_view,
-        data_view: match rotation {
-            CounterClockWiseRotation::Degrees0 => frame.data_view,
-            CounterClockWiseRotation::Degrees90 => {
-                frame.data_view.reversed_axes().slice_move(s![..;-1, ..])
-            }
-            CounterClockWiseRotation::Degrees180 => frame.data_view.slice_move(s![..;-1, ..;-1]),
-            CounterClockWiseRotation::Degrees270 => {
-                frame.data_view.reversed_axes().slice_move(s![.., ..;-1])
-            }
-        },
-    }
 }
 
 /// Rotates the frame counter-clockwise by a multiple of 90 degrees.
@@ -52,21 +33,22 @@ impl Rotate {
     }
 }
 
-impl<T: Pixel> ImmutableFrameOp<T> for Rotate {
-    fn apply_to_view<'a>(&self, frame_view: FrameView<'a, T>) -> FrameView<'a, T> {
-        rotate_view(&frame_view, &self.counter_clockwise_rotation)
-    }
-
-    fn apply_to_owned(&self, frame: FrameOwned<T>) -> FrameOwned<T> {
-        let view = frame.view();
-        rotate_view(&view, &self.counter_clockwise_rotation).to_owned_frame()
+impl ImmutableFrameOp for Rotate {
+    /// Transpose + stride flip: no pixel copy, for views and owned frames alike.
+    fn apply<F: FrameLayout>(&self, frame: F) -> F {
+        match self.counter_clockwise_rotation {
+            CounterClockWiseRotation::Degrees0 => frame,
+            CounterClockWiseRotation::Degrees90 => frame.reversed_axes().slice_move(s![..;-1, ..]),
+            CounterClockWiseRotation::Degrees180 => frame.slice_move(s![..;-1, ..;-1]),
+            CounterClockWiseRotation::Degrees270 => frame.reversed_axes().slice_move(s![.., ..;-1]),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::FrameHeader;
+    use crate::frame::{FrameHeader, FrameOwned, FrameView};
     use ndarray::{Array2, array};
     use zerocopy::FromZeros;
 
@@ -78,9 +60,26 @@ mod tests {
         };
         Rotate::new(angle)
             .unwrap()
-            .apply_to_view(view)
+            .apply(view)
             .to_owned_frame()
             .data_owned
+    }
+
+    #[test]
+    fn rotate_owned_keeps_buffer() {
+        let frame = FrameOwned {
+            header_owned: FrameHeader::new_zeroed(),
+            data_owned: array![[1u16, 2, 3], [4, 5, 6]],
+        };
+        let start = frame.data_owned.as_ptr();
+        let end = start.wrapping_add(5);
+        let rotated = Rotate::new(90).unwrap().apply(frame);
+        assert_eq!(rotated.data_owned, array![[3, 6], [2, 5], [1, 4]]);
+        let first = rotated.data_owned.as_ptr();
+        assert!(
+            first >= start && first <= end,
+            "rotation reallocated the buffer"
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use super::traits::RawFileReadable;
+use super::traits::FrameSource;
 use crate::frame::{FrameRecord, FrameView, PixelType};
 use memmap2::Mmap;
 use ndarray::ArrayView2;
@@ -8,49 +8,52 @@ use crate::frame::FrameHeader;
 use std::fs::File;
 use std::marker::PhantomData;
 
-pub struct MmapRawDataFile<T: PixelType> {
+pub struct MmapRawDataFile<P: PixelType> {
     mmap: Mmap,
     n_rows: usize,
     n_cols: usize,
     record_size: usize,
     length: usize,
-    _pixel: PhantomData<T>,
+    _pixel: PhantomData<P>,
 }
 
-impl<T: PixelType> RawFileReadable<T> for MmapRawDataFile<T> {
-    fn from_raw_file(file_path: &str, n_rows: usize, n_cols: usize) -> Self {
-        let file = File::open(file_path).unwrap();
-        let mmap = unsafe { Mmap::map(&file).unwrap() };
-        let num_data_elements = n_rows * n_cols;
-        let record_size =
-            std::mem::size_of::<FrameHeader>() + num_data_elements * std::mem::size_of::<T>();
-        let length = mmap.len() / record_size;
+impl<P: PixelType> FrameSource<P> for MmapRawDataFile<P> {
+    type Frame<'a>
+        = FrameView<'a, P>
+    where
+        Self: 'a;
+
+    fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self {
+        let file = File::open(path).expect("error");
+        let mmap = unsafe { Mmap::map(&file).expect("error") };
+        let record_size = size_of::<FrameHeader>() + n_rows * n_cols * size_of::<P>();
         Self {
+            length: mmap.len() / record_size,
             mmap,
             n_rows,
             n_cols,
             record_size,
-            length,
-            _pixel: PhantomData::<T>,
+            _pixel: PhantomData,
         }
     }
-    fn frame(&self, index: usize) -> FrameView<'_, T> {
-        let offset = index * self.record_size;
-        let bytes = &self.mmap[offset..offset + self.record_size];
-        let num_data_elements = self.n_rows * self.n_cols;
-        let frame_record =
-            FrameRecord::<T>::ref_from_bytes_with_elems(bytes, num_data_elements).unwrap();
-        FrameView {
-            header_view: &frame_record.header,
-            data_view: ArrayView2::<T>::from_shape((self.n_cols, self.n_rows), &frame_record.data)
-                .unwrap(),
-        }
-    }
+
     fn len(&self) -> usize {
         self.length
     }
-    fn frames(&self) -> impl Iterator<Item = FrameView<'_, T>> {
-        (0..self.length).map(move |i| self.frame(i))
+
+    fn frame(&self, index: usize) -> FrameView<'_, P> {
+        let start = index * self.record_size;
+        let bytes = self
+            .mmap
+            .get(start..start + self.record_size)
+            .expect("error");
+        let rec = FrameRecord::<P>::ref_from_bytes_with_elems(bytes, self.n_rows * self.n_cols)
+            .expect("error");
+        let data = ArrayView2::from_shape((self.n_rows, self.n_cols), &rec.data).expect("error");
+        FrameView {
+            header_view: &rec.header,
+            data_view: data,
+        }
     }
 }
 

@@ -32,24 +32,21 @@ python = ["pyo3"]
 cuda = ["cuda-device", "cuda-host", "cuda-core"]
 
 [dependencies]
+crossbeam-channel = "0.5"
 # optional dependency for CUDA support
 cuda-core   = { git = "https://github.com/NVIDIA/cuda-rust.git", optional = true }
 # optional dependency for CUDA support
 cuda-device = { git = "https://github.com/NVIDIA/cuda-rust.git", optional = true }
 # optional dependency for CUDA support
 cuda-host   = { git = "https://github.com/NVIDIA/cuda-rust.git", optional = true }
-
 memmap2 = "0.9"
 ndarray = { version = "0.17", features = ["serde"] }
 num-traits = "0.2"
 postcard = { version = "1", features = ["use-std"] }
-pre-commit-hooks = "0.3"
-
 # optional dependency for Python bindings
 pyo3 = { version = "0.30", optional = true }
 rand = "0.10.4"
 rand_distr = "0.6.0"
-rayon = "1.12"
 rust-hdf5 = "0.7"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0" }

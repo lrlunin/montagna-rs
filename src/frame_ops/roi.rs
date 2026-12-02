@@ -1,20 +1,17 @@
 use super::traits::{ImmutableFrameOp, SplitFrameOp};
-use crate::frame::{FrameOwned, FrameView, Pixel};
-use ndarray::s;
+use crate::frame::FrameLayout;
+use ndarray::{Ix2, SliceInfo, SliceInfoElem, s};
+
 pub struct Roi {
     pub x_start: usize,
     pub x_end: usize,
     pub y_start: usize,
     pub y_end: usize,
 }
-/// Crop a view to `roi` without copying. The result keeps the input's lifetime.
-fn crop_view<'a, T: Pixel>(frame: &FrameView<'a, T>, r: &Roi) -> FrameView<'a, T> {
-    FrameView {
-        header_view: frame.header_view,
-        // ArrayView is Copy: this copies only pointer/shape/strides.
-        data_view: frame
-            .data_view
-            .slice_move(s![r.y_start..r.y_end, r.x_start..r.x_end]),
+
+impl Roi {
+    fn slice(&self) -> SliceInfo<[SliceInfoElem; 2], Ix2, Ix2> {
+        s![self.y_start..self.y_end, self.x_start..self.x_end]
     }
 }
 
@@ -22,18 +19,11 @@ pub struct Crop {
     pub roi: Roi,
 }
 
-impl<T: Pixel> ImmutableFrameOp<T> for Crop {
-    fn apply_to_view<'a>(&self, frame_view: FrameView<'a, T>) -> FrameView<'a, T> {
-        crop_view(&frame_view, &self.roi)
-    }
-
-    fn apply_to_owned(&self, mut frame: FrameOwned<T>) -> FrameOwned<T> {
-        let r = &self.roi;
-        // Adjusts pointer/shape/strides; the buffer is kept as-is.
-        frame
-            .data_owned
-            .slice_collapse(s![r.y_start..r.y_end, r.x_start..r.x_end]);
-        frame
+impl ImmutableFrameOp for Crop {
+    /// Views: a narrower view. Owned: the same buffer with a narrower window.
+    /// No pixel copy in either case.
+    fn apply<F: FrameLayout>(&self, frame: F) -> F {
+        frame.slice_move(self.roi.slice())
     }
 }
 
@@ -42,27 +32,19 @@ pub struct CropMultiple {
     pub rois: Vec<Roi>,
 }
 
-impl<T: Pixel> SplitFrameOp<T> for CropMultiple {
-    /// N views into the same underlying buffer, no pixel copy.
-    fn split_view<'a>(&self, frame: FrameView<'a, T>) -> Vec<FrameView<'a, T>> {
-        self.rois.iter().map(|r| crop_view(&frame, r)).collect()
-    }
-
-    /// N independent owned frames. An owned buffer has one owner, so each
-    /// ROI is copied out; only the ROI pixels are copied, not the full frame.
-    fn split_owned(&self, frame: FrameOwned<T>) -> Vec<FrameOwned<T>> {
-        let view = frame.view();
-        self.rois
-            .iter()
-            .map(|r| crop_view(&view, r).to_owned_frame())
-            .collect()
+impl SplitFrameOp for CropMultiple {
+    /// Views: N views into the same buffer, no pixel copy.
+    /// Owned: an owned buffer has one owner, so each ROI is copied out;
+    /// only the ROI pixels are copied, not the full frame.
+    fn split<F: FrameLayout>(&self, frame: F) -> Vec<F> {
+        self.rois.iter().map(|r| frame.sliced(r.slice())).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::FrameHeader;
+    use crate::frame::{FrameHeader, FrameOwned, FrameView};
     use ndarray::{Array2, array};
     use zerocopy::FromZeros;
 
@@ -72,7 +54,7 @@ mod tests {
             header_view: &header,
             data_view: data.view(),
         };
-        Crop { roi }.apply_to_view(view).to_owned_frame().data_owned
+        Crop { roi }.apply(view).to_owned_frame().data_owned
     }
 
     #[test]
@@ -92,6 +74,7 @@ mod tests {
             expected
         );
     }
+
     #[test]
     fn crop_5x7() {
         let pixels = array![
@@ -114,5 +97,38 @@ mod tests {
             ),
             expected
         );
+    }
+
+    #[test]
+    fn crop_multiple_views_and_owned_agree() {
+        let pixels = array![[1u16, 2, 3, 4], [5, 6, 7, 8]];
+        let rois = CropMultiple {
+            rois: vec![
+                Roi {
+                    x_start: 0,
+                    x_end: 2,
+                    y_start: 0,
+                    y_end: 2,
+                },
+                Roi {
+                    x_start: 2,
+                    x_end: 4,
+                    y_start: 1,
+                    y_end: 2,
+                },
+            ],
+        };
+        let owned = FrameOwned {
+            header_owned: FrameHeader::new_zeroed(),
+            data_owned: pixels,
+        };
+
+        let views = rois.split(owned.view());
+        assert_eq!(views[0].data_view, array![[1, 2], [5, 6]]);
+        assert_eq!(views[1].data_view, array![[7, 8]]);
+
+        let parts = rois.split(owned);
+        assert_eq!(parts[0].data_owned, array![[1, 2], [5, 6]]);
+        assert_eq!(parts[1].data_owned, array![[7, 8]]);
     }
 }

@@ -119,6 +119,11 @@ impl<P: PixelType> FastPedestal<P> {
         pedestal
     }
 
+    /// Number of samples the running average spans.
+    pub fn n_samples(&self) -> u32 {
+        (1.0 / self.pedestal_mutable.inv_samples).round() as u32
+    }
+
     pub fn split(&mut self) -> (&PedestalView, &mut PedestalMutable<P>) {
         (&self.pedestal_view, &mut self.pedestal_mutable)
     }

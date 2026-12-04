@@ -56,11 +56,10 @@ where
         let frame_index = frame.header_view.frame_number;
         let cluster_half_height = W / 2;
         let cluster_half_width = H / 2;
-        let n_sigma = self.n_sigma;
 
-        let mut clusters_ys = Vec::with_capacity(200);
-        let mut clusters_xs = Vec::with_capacity(200);
-        let mut clusters_values = Vec::with_capacity(200);
+        let mut clusters_ys = Vec::with_capacity(3000);
+        let mut clusters_xs = Vec::with_capacity(3000);
+        let mut clusters_values = Vec::with_capacity(3000);
         self.pedestal.update_mean();
         let (pedestal_view, pedestal_data) = self.pedestal.split();
         let mean = pedestal_view.mean();
@@ -101,8 +100,8 @@ where
                 {
                     if cluster_center_value == cluster_max_value {
                         let mut cluster = [T::default(); N];
-                        clusters_ys.push(ix as u16);
-                        clusters_xs.push(iy as u16);
+                        clusters_ys.push(iy as u16);
+                        clusters_xs.push(ix as u16);
                         for cy in cluster_valid_range!(iy, cluster_half_height as usize, n_rows) {
                             for cx in cluster_valid_range!(ix, cluster_half_width as usize, n_cols)
                             {

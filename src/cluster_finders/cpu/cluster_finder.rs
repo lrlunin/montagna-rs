@@ -1,6 +1,6 @@
 use crate::binary_dump::BinaryDump;
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
-use crate::files::{ClusterWriteError, FrameClustersWritable};
+use crate::files::{ClusterWriteError, FrameClustersSink};
 use crate::frame::{FrameLike, PixelType};
 use crate::pedestal::{FastPedestal, Pedestal};
 use crossbeam_channel::{bounded, select, unbounded};
@@ -167,7 +167,7 @@ where
     pub fn find_clusters<I>(
         &mut self,
         frames: I,
-        frame_cluster_writer: &mut impl FrameClustersWritable<T, W, H, N>,
+        frame_cluster_writer: &mut impl FrameClustersSink<T, W, H, N>,
     ) -> Result<(), ClusterWriteError>
     where
         I: IntoIterator,

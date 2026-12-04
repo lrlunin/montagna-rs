@@ -1,4 +1,4 @@
-use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersWritable};
+use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersSink};
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
 pub struct BlackHoleClusterFile<const W: usize, const H: usize, const N: usize>
 where
@@ -28,7 +28,7 @@ where
 }
 
 impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersWritable<T, W, H, N> for BlackHoleClusterFile<W, H, N>
+    FrameClustersSink<T, W, H, N> for BlackHoleClusterFile<W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {

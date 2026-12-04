@@ -1,7 +1,7 @@
 use crate::clusters::FrameClusters;
 use crate::clusters::{ClusterShape, ClusterValueType, SupportedClusterShape};
 
-use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersWritable};
+use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersSink};
 
 use std::fs::File;
 use std::io::prelude::*;
@@ -50,7 +50,7 @@ where
 }
 
 impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersWritable<T, W, H, N> for LegacyClusterFile<T, W, H, N>
+    FrameClustersSink<T, W, H, N> for LegacyClusterFile<T, W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {

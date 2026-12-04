@@ -1,4 +1,4 @@
-use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersWritable};
+use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersSink};
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
 use rust_hdf5::{H5File, Hdf5Error};
 use std::marker::PhantomData;
@@ -46,7 +46,7 @@ where
 }
 
 impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersWritable<T, W, H, N> for HDFClusterFile<T, W, H, N>
+    FrameClustersSink<T, W, H, N> for HDFClusterFile<T, W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {

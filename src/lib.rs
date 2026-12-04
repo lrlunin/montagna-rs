@@ -1,6 +1,6 @@
 pub mod binary_dump;
 
-pub mod cluster_finder;
+pub mod cluster_finders;
 pub mod clusters;
 pub mod eta;
 pub mod files;

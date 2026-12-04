@@ -13,8 +13,7 @@ use std::fmt;
 
 use crate::binary_dump::BinaryDump;
 use crate::clusters::{
-    ClusterShape, ClusterValueType, FrameClusters, SubClusterShape, SubClusters,
-    SupportedClusterShape, SupportedSubClusterShape,
+    ClusterShape, ClusterValueType, FrameClusters, SubClusters, SupportedClusterShape,
 };
 use crate::eta::{Eta, Etas};
 use ndarray::{Array2, Array3, ArrayView1, ArrayView3, ArrayViewMut1, Zip};

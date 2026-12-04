@@ -68,7 +68,7 @@ where
 }
 
 /// A trait for writing frame clusters to a file or other storage.
-pub trait FrameClustersWritable<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub trait FrameClustersSink<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {

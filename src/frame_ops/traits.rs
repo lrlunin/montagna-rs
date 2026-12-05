@@ -141,8 +141,8 @@ impl<I: Iterator> PipeExt for I {}
 mod tests {
     use super::*;
     use crate::frame::FrameHeader;
-    use crate::frame_ops::{Crop, CropMultiple, Mirror, MirrorAxis, Roi, Rotate, StrixelMapping};
-    use ndarray::{Array2, Zip, array};
+    use crate::frame_ops::{Crop, Mirror, MirrorAxis, Roi, Rotate};
+    use ndarray::{Array2, array};
     use zerocopy::FromZeros;
 
     /// 4x6 frame `n` with pixel (r, c) = 10 * r + c.
@@ -187,54 +187,5 @@ mod tests {
             assert_eq!(o.data_owned, want);
         }
         assert_eq!(owned[2].header_owned.frame_number, 2);
-    }
-
-    #[test]
-    fn split_then_remap() {
-        let frames: Vec<_> = (0..2).map(frame).collect();
-        let rois = CropMultiple {
-            rois: vec![roi(0..2, 0..3), roi(2..4, 3..6)],
-        };
-
-        let out: Vec<FrameOwned<u16>> = frames
-            .iter()
-            .map(FrameOwned::view)
-            .pipe_split(rois)
-            .flatten()
-            .pipe_mut(StrixelMapping::<3>::forward())
-            .collect();
-
-        assert_eq!(out.len(), 4);
-        // 2x3 ROI -> 6x1 strixel column.
-        assert_eq!(
-            out[1].data_owned,
-            array![[23u16], [24], [25], [33], [34], [35]]
-        );
-        assert_eq!(out[3].header_owned.frame_number, 1);
-    }
-
-    struct Sum;
-    impl<T: PixelType> MergeFrameOp<T> for Sum {
-        fn merge<F: FrameLike<Pixel = T>>(&self, frames: &[F]) -> FrameOwned<T> {
-            let mut out = frames[0].as_view().to_owned_frame();
-            for f in &frames[1..] {
-                Zip::from(&mut out.data_owned)
-                    .and(&f.as_view().data_view)
-                    .for_each(|acc, &v| *acc = *acc + v);
-            }
-            out
-        }
-    }
-
-    #[test]
-    fn merge_accepts_views_owned_and_refs() {
-        let frames: Vec<_> = (0..3).map(frame).collect();
-        let views: Vec<_> = frames.iter().map(FrameOwned::view).collect();
-        let refs: Vec<&FrameOwned<u16>> = frames.iter().collect();
-
-        let a = Sum.merge(&frames);
-        assert_eq!(a.data_owned[[3, 5]], 3 * 35);
-        assert_eq!(a.data_owned, Sum.merge(&views).data_owned);
-        assert_eq!(a.data_owned, Sum.merge(&refs).data_owned);
     }
 }

@@ -1,3 +1,1 @@
-mod cpu;
-
-pub use cpu::*;
+pub mod cpu;

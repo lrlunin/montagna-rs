@@ -1,11 +1,9 @@
 mod mirror;
-mod restrixeling;
 mod roi;
 mod rotate;
 mod traits;
 
 pub use mirror::*;
-pub use restrixeling::*;
 pub use roi::*;
 pub use rotate::*;
 pub use traits::*;

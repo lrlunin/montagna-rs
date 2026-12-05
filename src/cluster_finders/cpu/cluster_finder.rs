@@ -19,7 +19,7 @@ macro_rules! cluster_valid_range {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(bound = "")]
-pub struct ClusterFinder<
+struct SingleClusterFinder<
     P: PixelType,
     T: ClusterValueType,
     const W: usize,
@@ -35,7 +35,7 @@ pub struct ClusterFinder<
 }
 
 impl<P: PixelType, T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    ClusterFinder<P, T, W, H, N>
+    SingleClusterFinder<P, T, W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
@@ -130,7 +130,7 @@ where
 }
 
 impl<P: PixelType, T: ClusterValueType, const W: usize, const H: usize, const N: usize> BinaryDump
-    for ClusterFinder<P, T, W, H, N>
+    for SingleClusterFinder<P, T, W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
@@ -138,7 +138,7 @@ where
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(bound = "")]
-pub struct ClusterFinderMT<
+pub struct ClusterFinder<
     P: PixelType,
     T: ClusterValueType,
     const W: usize,
@@ -147,18 +147,18 @@ pub struct ClusterFinderMT<
 > where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
-    cluster_finders: Vec<ClusterFinder<P, T, W, H, N>>,
+    cluster_finders: Vec<SingleClusterFinder<P, T, W, H, N>>,
 }
 
 impl<P: PixelType, T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    ClusterFinderMT<P, T, W, H, N>
+    ClusterFinder<P, T, W, H, N>
 where
     ClusterShape<W, H, N>: SupportedClusterShape,
 {
     pub fn new(pedestal: FastPedestal<P>, n_sigma: f64, n_threads: usize) -> Self {
         assert!(n_threads > 0, "ClusterFinderMT needs at least one thread");
         let cluster_finders = (0..n_threads)
-            .map(|_| ClusterFinder::<P, T, W, H, N>::new(pedestal.clone(), n_sigma))
+            .map(|_| SingleClusterFinder::<P, T, W, H, N>::new(pedestal.clone(), n_sigma))
             .collect();
         Self { cluster_finders }
     }

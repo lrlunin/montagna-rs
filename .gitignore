@@ -11,3 +11,14 @@
 # avoid accidental push of the mock data
 *.raw
 *.h5
+
+# docs related
+site/
+docs/api/
+.cache
+
+# shared object files
+**.so
+
+# cargo.lock is not needed for libraries
+Cargo.lock

@@ -8,8 +8,8 @@ name = "montagna"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-python = ["pyo3"]
-cuda = ["cuda-device", "cuda-host", "cuda-core"]
+python = ["dep:pyo3", "dep:numpy"]
+cuda = ["dep:cuda-device", "dep:cuda-host", "dep:cuda-core"]
 
 [dependencies]
 crossbeam-channel = "0.5"
@@ -22,6 +22,8 @@ cuda-host   = { git = "https://github.com/NVIDIA/cuda-rust.git", optional = true
 memmap2 = "0.9"
 ndarray = { version = "0.17", features = ["serde"] }
 num-traits = "0.2"
+# optional dependency for Python bindings
+numpy = { version = "0.30", optional = true }
 postcard = { version = "1", features = ["use-std"] }
 # optional dependency for Python bindings
 pyo3 = { version = "0.30", optional = true }

@@ -117,10 +117,10 @@ where
     }
 }
 
-impl<T: ClusterValueType, const WC: usize, const HC: usize, const NC: usize>
-    FrameClusters<T, WC, HC, NC>
+impl<T: ClusterValueType, const HC: usize, const WC: usize, const NC: usize>
+    FrameClusters<T, HC, WC, NC>
 where
-    ClusterShape<WC, HC, NC>: SupportedClusterShape,
+    ClusterShape<HC, WC, NC>: SupportedClusterShape,
 {
     /// Eta2 for every cluster, via its brightest 2x2 sub-cluster.
     ///

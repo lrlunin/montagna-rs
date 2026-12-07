@@ -212,12 +212,12 @@ impl EtaHistogram {
     /// brightest 2x2 sub-cluster of each.
     ///
     /// Returns how many clusters fell outside the bins and were not counted.
-    pub fn fill<T: ClusterValueType, const W: usize, const H: usize, const N: usize>(
+    pub fn fill<T: ClusterValueType, const H: usize, const W: usize, const N: usize>(
         &mut self,
-        frame: &FrameClusters<T, W, H, N>,
+        frame: &FrameClusters<T, H, W, N>,
     ) -> usize
     where
-        ClusterShape<W, H, N>: SupportedClusterShape,
+        ClusterShape<H, W, N>: SupportedClusterShape,
     {
         let etas = self.kind.compute(&frame.max_subclusters::<2, 2, 4>());
         let mut outside = 0;
@@ -376,12 +376,12 @@ impl Interpolator {
     /// with `u_x = 1` at the centre of its right pixel. In numbers:
     /// `x = cluster_x + shift_x - 0.5 + u_x`, and the same for y.
     #[must_use]
-    pub fn interpolate<T: ClusterValueType, const W: usize, const H: usize, const N: usize>(
+    pub fn interpolate<T: ClusterValueType, const H: usize, const W: usize, const N: usize>(
         &self,
-        frame: &FrameClusters<T, W, H, N>,
+        frame: &FrameClusters<T, H, W, N>,
     ) -> Photons
     where
-        ClusterShape<W, H, N>: SupportedClusterShape,
+        ClusterShape<H, W, N>: SupportedClusterShape,
         // The brightest 2x2 sub-cluster of each cluster.
     {
         let subclusters = frame.max_subclusters::<2, 2, 4>();

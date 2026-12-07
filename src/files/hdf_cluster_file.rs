@@ -15,18 +15,18 @@ impl From<Hdf5Error> for ClusterWriteError {
     }
 }
 
-pub struct HDFClusterFile<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub struct HDFClusterFile<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     file: H5File,
     _phantom: PhantomData<T>,
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClusterFile<T, W, H, N> for HDFClusterFile<T, W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClusterFile<T, H, W, N> for HDFClusterFile<T, H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn open(path: &str) -> Result<Self, ClusterFileError> {
         let file = H5File::open(path)?;
@@ -45,14 +45,14 @@ where
     }
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersSink<T, W, H, N> for HDFClusterFile<T, W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClustersSink<T, H, W, N> for HDFClusterFile<T, H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn write_clusters(
         &mut self,
-        frame_clusters: &FrameClusters<T, W, H, N>,
+        frame_clusters: &FrameClusters<T, H, W, N>,
     ) -> Result<(), ClusterWriteError> {
         let frame_index = frame_clusters.frame_index;
         let clusters_ys = &frame_clusters.clusters_ys;
@@ -62,7 +62,7 @@ where
             clusters_ys.len() == clusters_xs.len() && clusters_ys.len() == clusters_values.len(),
             "Clusters vectors must have the same length"
         );
-        assert!(N == (W as usize) * (H as usize), "N must be equal to W * H");
+        assert!(N == H * W, "N must be equal to H * W");
         let n = clusters_ys.len();
 
         // Create a group for the frame index
@@ -71,12 +71,12 @@ where
 
         // Write datasets for ys, xs, and values
         group
-            .new_dataset::<T>()
+            .new_dataset::<u16>()
             .shape(&[n])
             .create("ys")?
             .write_raw(clusters_ys)?;
         group
-            .new_dataset::<T>()
+            .new_dataset::<u16>()
             .shape(&[n])
             .create("xs")?
             .write_raw(clusters_xs)?;

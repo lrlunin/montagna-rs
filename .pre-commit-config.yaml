@@ -3,8 +3,11 @@ repos:
     rev: v2.3.0
     hooks:
       - id: check-yaml
+      - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace
+      - id: check-added-large-files
+
   - repo: local
     hooks:
       - id: cargo-fmt
@@ -18,3 +21,13 @@ repos:
     rev: v2.1.5
     hooks:
       - id: cargo-sort
+
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.1
+    hooks:
+    # cleans the .ipynbs (removes outputs, resets all cell-ids to 0..N, cleans steps)
+    # also clean any kernel information left after execution
+    - id: nbstripout
+      name: Clean .ipynb output
+      args: [--extra-keys, "metadata.language_info"]
+      files: python/examples

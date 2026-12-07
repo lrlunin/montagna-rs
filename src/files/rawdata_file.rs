@@ -1,4 +1,4 @@
-use super::traits::FrameSource;
+use super::traits::{FrameSource, FromRawFile};
 use crate::frame::{FrameOwned, PixelType};
 use ndarray::Array2;
 
@@ -17,12 +17,7 @@ pub struct RawDataFile<T: PixelType> {
 use std::os::unix::fs::FileExt;
 use zerocopy::{FromZeros, IntoBytes};
 
-impl<P: PixelType> FrameSource<P> for RawDataFile<P> {
-    type Frame<'a>
-        = FrameOwned<P>
-    where
-        Self: 'a;
-
+impl<P: PixelType> FromRawFile for RawDataFile<P> {
     fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self {
         let file = File::open(path).unwrap();
         let record_size = size_of::<FrameHeader>() + n_rows * n_cols * size_of::<P>();
@@ -36,6 +31,13 @@ impl<P: PixelType> FrameSource<P> for RawDataFile<P> {
             _pixel: PhantomData,
         }
     }
+}
+
+impl<P: PixelType> FrameSource<P> for RawDataFile<P> {
+    type Frame<'a>
+        = FrameOwned<P>
+    where
+        Self: 'a;
 
     fn len(&self) -> usize {
         self.length

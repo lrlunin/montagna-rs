@@ -1,22 +1,22 @@
 use super::traits::{ClusterFileError, ClusterWriteError, FrameClusterFile, FrameClustersSink};
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
-pub struct BlackHoleClusterFile<const W: usize, const H: usize, const N: usize>
+pub struct BlackHoleClusterFile<const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape, {}
+    ClusterShape<H, W, N>: SupportedClusterShape, {}
 
-impl<const W: usize, const H: usize, const N: usize> BlackHoleClusterFile<W, H, N>
+impl<const H: usize, const W: usize, const N: usize> BlackHoleClusterFile<H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     pub fn new() -> Self {
         Self {}
     }
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClusterFile<T, W, H, N> for BlackHoleClusterFile<W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClusterFile<T, H, W, N> for BlackHoleClusterFile<H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn open(_path: &str) -> Result<Self, ClusterFileError> {
         Ok(Self::new())
@@ -27,14 +27,14 @@ where
     }
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersSink<T, W, H, N> for BlackHoleClusterFile<W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClustersSink<T, H, W, N> for BlackHoleClusterFile<H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn write_clusters(
         &mut self,
-        _frame_clusters: &FrameClusters<T, W, H, N>,
+        _frame_clusters: &FrameClusters<T, H, W, N>,
     ) -> Result<(), ClusterWriteError> {
         Ok(())
     }

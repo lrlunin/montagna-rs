@@ -10,27 +10,27 @@ use zerocopy::{Immutable, IntoBytes, KnownLayout};
 
 #[derive(IntoBytes, Immutable, KnownLayout)]
 #[repr(C, packed)]
-struct LegacyCluster<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+struct LegacyCluster<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     x: u16,
     y: u16,
     value: [T; N],
 }
 
-pub struct LegacyClusterFile<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub struct LegacyClusterFile<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     file: File,
     _phantom: PhantomData<T>,
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClusterFile<T, W, H, N> for LegacyClusterFile<T, W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClusterFile<T, H, W, N> for LegacyClusterFile<T, H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn open(path: &str) -> Result<Self, ClusterFileError> {
         let file = File::open(path)?;
@@ -49,14 +49,14 @@ where
     }
 }
 
-impl<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-    FrameClustersSink<T, W, H, N> for LegacyClusterFile<T, W, H, N>
+impl<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClustersSink<T, H, W, N> for LegacyClusterFile<T, H, W, N>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn write_clusters(
         &mut self,
-        frame_clusters: &FrameClusters<T, W, H, N>,
+        frame_clusters: &FrameClusters<T, H, W, N>,
     ) -> Result<(), ClusterWriteError> {
         let frame_index = frame_clusters.frame_index;
         self.file.write_all(&frame_index.as_bytes())?;
@@ -71,7 +71,7 @@ where
         self.file
             .write_all((clusters_values.len() as u32).as_bytes())?;
         for i in 0..clusters_ys.len() {
-            let legacy_cluster = LegacyCluster::<T, W, H, N> {
+            let legacy_cluster = LegacyCluster::<T, H, W, N> {
                 x: clusters_xs[i],
                 y: clusters_ys[i],
                 value: clusters_values[i],

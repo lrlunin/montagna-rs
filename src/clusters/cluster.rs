@@ -27,22 +27,22 @@ pub trait ClusterValueType:
 impl ClusterValueType for i16 {}
 impl ClusterValueType for i32 {}
 
-pub struct ClusterShape<const W: usize, const H: usize, const N: usize>;
+pub struct ClusterShape<const H: usize, const W: usize, const N: usize>;
 
 pub trait SupportedClusterShape {
-    const W: usize;
     const H: usize;
+    const W: usize;
     const N: usize;
 }
 
 macro_rules! support_cluster_shape {
-    ($w:literal x $h:literal => $n:literal) => {
-        impl SupportedClusterShape for ClusterShape<$w, $h, $n> {
-            const W: usize = $w;
+    ($h:literal x $w:literal => $n:literal) => {
+        impl SupportedClusterShape for ClusterShape<$h, $w, $n> {
             const H: usize = $h;
+            const W: usize = $w;
             const N: usize = $n;
         }
-        const _: () = assert!($w * $h == $n, "N must equal W * H");
+        const _: () = assert!($h * $w == $n, "N must equal H * W");
     };
 }
 
@@ -51,11 +51,10 @@ support_cluster_shape!(3 x 5 => 15);
 support_cluster_shape!(5 x 3 => 15);
 support_cluster_shape!(5 x 5 => 25);
 
-#[derive(Default)]
-// pub struct FrameClusters<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
-pub struct FrameClusters<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+#[derive(Debug, Clone, Default)]
+pub struct FrameClusters<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     pub frame_index: i32,
     pub clusters_ys: Vec<u16>,

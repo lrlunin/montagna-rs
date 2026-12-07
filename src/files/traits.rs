@@ -1,9 +1,9 @@
 use crate::clusters::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
 use crate::frame::{FrameLike, FrameView, PixelType};
 
-pub trait RawFileWritable<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub trait RawFileWritable<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
 }
 
@@ -15,10 +15,6 @@ pub trait FrameSource<P: PixelType> {
     where
         Self: 'a;
 
-    fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self
-    where
-        Self: Sized;
-
     fn len(&self) -> usize;
     fn is_empty(&self) -> bool {
         self.len() == 0
@@ -29,6 +25,14 @@ pub trait FrameSource<P: PixelType> {
     fn frames(&self) -> impl Iterator<Item = Self::Frame<'_>> {
         (0..self.len()).map(move |i| self.frame(i))
     }
+}
+
+/// Frame sources that read a raw data file: every frame is a [`FrameHeader`]
+/// followed by `n_rows * n_cols` pixels.
+///
+/// [`FrameHeader`]: crate::frame::FrameHeader
+pub trait FromRawFile: Sized {
+    fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self;
 }
 
 pub trait RawFileReadable<P: PixelType> {
@@ -55,9 +59,9 @@ pub enum ClusterReadError {
     ReadError(String),
 }
 
-pub trait FrameClusterFile<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub trait FrameClusterFile<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn open(path: &str) -> Result<Self, ClusterFileError>
     where
@@ -68,23 +72,37 @@ where
 }
 
 /// A trait for writing frame clusters to a file or other storage.
-pub trait FrameClustersSink<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+pub trait FrameClustersSink<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn write_clusters(
         &mut self,
-        frame_clusters: &FrameClusters<T, W, H, N>,
+        frame_clusters: &FrameClusters<T, H, W, N>,
     ) -> Result<(), ClusterWriteError>;
 }
 
-// A trait for reading frame clusters from a file or other storage.
-pub trait FrameClustersReadable<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+impl<S, T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+    FrameClustersSink<T, H, W, N> for Box<S>
 where
-    ClusterShape<W, H, N>: SupportedClusterShape,
+    S: FrameClustersSink<T, H, W, N> + ?Sized,
+    ClusterShape<H, W, N>: SupportedClusterShape,
+{
+    fn write_clusters(
+        &mut self,
+        frame_clusters: &FrameClusters<T, H, W, N>,
+    ) -> Result<(), ClusterWriteError> {
+        (**self).write_clusters(frame_clusters)
+    }
+}
+
+// A trait for reading frame clusters from a file or other storage.
+pub trait FrameClustersReadable<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
+where
+    ClusterShape<H, W, N>: SupportedClusterShape,
 {
     fn read_clusters(
         &mut self,
         frame_index: usize,
-    ) -> Result<FrameClusters<T, W, H, N>, ClusterReadError>;
+    ) -> Result<FrameClusters<T, H, W, N>, ClusterReadError>;
 }

@@ -1,29 +1,30 @@
 use super::cluster::{ClusterShape, ClusterValueType, FrameClusters, SupportedClusterShape};
 
-pub struct SubClusterShape<const W: usize, const H: usize, const N: usize>;
+pub struct SubClusterShape<const H: usize, const W: usize, const N: usize>;
 
 pub trait SupportedSubClusterShape {
-    const W: usize;
     const H: usize;
+    const W: usize;
     const N: usize;
 }
 
 macro_rules! support_sub_cluster_shape {
-    ($w:literal x $h:literal => $n:literal) => {
-        impl SupportedSubClusterShape for SubClusterShape<$w, $h, $n> {
-            const W: usize = $w;
+    ($h:literal x $w:literal => $n:literal) => {
+        impl SupportedSubClusterShape for SubClusterShape<$h, $w, $n> {
             const H: usize = $h;
+            const W: usize = $w;
             const N: usize = $n;
         }
-        const _: () = assert!($w * $h == $n, "N must equal W * H");
+        const _: () = assert!($h * $w == $n, "N must equal H * W");
     };
 }
 
 support_sub_cluster_shape!(2 x 2 => 4);
 
-pub struct SubClusters<T: ClusterValueType, const W: usize, const H: usize, const N: usize>
+#[derive(Debug, Clone, Default)]
+pub struct SubClusters<T: ClusterValueType, const H: usize, const W: usize, const N: usize>
 where
-    SubClusterShape<W, H, N>: SupportedSubClusterShape,
+    SubClusterShape<H, W, N>: SupportedSubClusterShape,
 {
     pub frame_index: i32,
     pub shift_xs: Vec<u16>,
@@ -33,18 +34,18 @@ where
 
 pub fn max_subcluster<
     T: ClusterValueType,
-    const WC: usize,
     const HC: usize,
+    const WC: usize,
     const NC: usize,
-    const WS: usize,
     const HS: usize,
+    const WS: usize,
     const NS: usize,
 >(
     cluster: &[T; NC],
 ) -> ([T; NS], u16, u16)
 where
-    ClusterShape<WC, HC, NC>: SupportedClusterShape,
-    SubClusterShape<WS, HS, NS>: SupportedSubClusterShape,
+    ClusterShape<HC, WC, NC>: SupportedClusterShape,
+    SubClusterShape<HS, WS, NS>: SupportedSubClusterShape,
 {
     const { assert!(WS < WC && HS < HC, "sub-cluster must fit in the cluster") }
     let side = WC;
@@ -78,17 +79,17 @@ where
     (values, shift(col0), shift(row0))
 }
 
-impl<T: ClusterValueType, const WC: usize, const HC: usize, const NC: usize>
-    FrameClusters<T, WC, HC, NC>
+impl<T: ClusterValueType, const HC: usize, const WC: usize, const NC: usize>
+    FrameClusters<T, HC, WC, NC>
 where
-    ClusterShape<WC, HC, NC>: SupportedClusterShape,
+    ClusterShape<HC, WC, NC>: SupportedClusterShape,
 {
     /// e.g. `frame.max_subclusters::<4>()` for 2x2
-    pub fn max_subclusters<const WS: usize, const HS: usize, const NS: usize>(
+    pub fn max_subclusters<const HS: usize, const WS: usize, const NS: usize>(
         &self,
-    ) -> SubClusters<T, WS, HS, NS>
+    ) -> SubClusters<T, HS, WS, NS>
     where
-        SubClusterShape<WS, HS, NS>: SupportedSubClusterShape,
+        SubClusterShape<HS, WS, NS>: SupportedSubClusterShape,
     {
         let count = self.clusters_values.len();
         let mut out = SubClusters {
@@ -98,7 +99,7 @@ where
             subclusters_values: Vec::with_capacity(count),
         };
         for cluster in &self.clusters_values {
-            let (values, shift_x, shift_y) = max_subcluster::<T, WC, HC, NC, WS, HS, NS>(cluster);
+            let (values, shift_x, shift_y) = max_subcluster::<T, HC, WC, NC, HS, WS, NS>(cluster);
             out.subclusters_values.push(values);
             out.shift_xs.push(shift_x);
             out.shift_ys.push(shift_y);

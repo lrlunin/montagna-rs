@@ -1,4 +1,4 @@
-use super::traits::FrameSource;
+use super::traits::{FrameSource, FromRawFile};
 use crate::frame::{FrameRecord, FrameView, PixelType};
 use memmap2::Mmap;
 use ndarray::ArrayView2;
@@ -17,12 +17,7 @@ pub struct MmapRawDataFile<P: PixelType> {
     _pixel: PhantomData<P>,
 }
 
-impl<P: PixelType> FrameSource<P> for MmapRawDataFile<P> {
-    type Frame<'a>
-        = FrameView<'a, P>
-    where
-        Self: 'a;
-
+impl<P: PixelType> FromRawFile for MmapRawDataFile<P> {
     fn from_raw_file(path: &str, n_rows: usize, n_cols: usize) -> Self {
         let file = File::open(path).expect("error");
         let mmap = unsafe { Mmap::map(&file).expect("error") };
@@ -36,6 +31,13 @@ impl<P: PixelType> FrameSource<P> for MmapRawDataFile<P> {
             _pixel: PhantomData,
         }
     }
+}
+
+impl<P: PixelType> FrameSource<P> for MmapRawDataFile<P> {
+    type Frame<'a>
+        = FrameView<'a, P>
+    where
+        Self: 'a;
 
     fn len(&self) -> usize {
         self.length
